@@ -10,7 +10,7 @@
 #                         front door /api never reaches this container, so this is a fallback.
 
 # ---- build ----
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS build
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS build
 
 ARG VITE_SITE_URL=https://prospectr.example
 ARG PROSPECTR_API_ORIGIN=http://api:8000
@@ -32,7 +32,7 @@ COPY . .
 RUN npm run build
 
 # ---- runtime: the self-contained .output directory, nothing else ----
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS runtime
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS runtime
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
