@@ -1,0 +1,84 @@
+# Dependabot keeps every pinned thing moving: Python and npm lockfiles, the base
+# images pinned by digest in the Dockerfiles and compose files, and the GitHub
+# Actions pinned by commit SHA. Each update arrives as a pull request that CI must pass.
+version: 2
+
+updates:
+  # ---- backend (uv.lock) ----
+  - package-ecosystem: uv
+    directory: /apps/prospectr-backend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # FastAPI's built-in telemetry breaks on opentelemetry-api 1.46 and later.
+      # Lift this together with the pin in pyproject.toml.
+      - dependency-name: opentelemetry-api
+        versions: [">=1.46"]
+
+  # ---- admin app ----
+  - package-ecosystem: npm
+    directory: /apps/prospectr-admin
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      admin-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # SolidStart and vite-plugin-solid do not support Solid 2.x yet.
+      - dependency-name: solid-js
+        update-types: ["version-update:semver-major"]
+
+  # ---- public site ----
+  - package-ecosystem: npm
+    directory: /apps/prospectr-site
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      site-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: solid-js
+        update-types: ["version-update:semver-major"]
+
+  # ---- base images in the three Dockerfiles ----
+  - package-ecosystem: docker
+    directories:
+      - /apps/prospectr-backend
+      - /apps/prospectr-admin
+      - /apps/prospectr-site
+    schedule:
+      interval: weekly
+      day: tuesday
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  # ---- images named in the compose files (Caddy, Postgres) ----
+  - package-ecosystem: docker-compose
+    directories:
+      - /
+      - /ops/deploy
+    schedule:
+      interval: weekly
+      day: tuesday
+
+  # ---- actions pinned by SHA in the workflows and the composite action ----
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/start-stack
+    schedule:
+      interval: weekly
+      day: tuesday
+    groups:
+      actions:
+        patterns: ["*"]

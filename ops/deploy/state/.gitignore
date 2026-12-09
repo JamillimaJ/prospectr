@@ -1,0 +1,3 @@
+# Runtime state written by switch.sh and rollback.sh on the deploy host.
+*
+!.gitignore

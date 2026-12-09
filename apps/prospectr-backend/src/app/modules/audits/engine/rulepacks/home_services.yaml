@@ -1,0 +1,88 @@
+# Plumbing and home services (FR-FOR-008): sticky call buttons, quote forms,
+# dispatch calls to action, service-area pages.
+#
+# As in the dental pack, a rule about something missing states how many pages
+# were read, and the ones that need a wider look only fire once three or more
+# pages have been read.
+key: home_services
+name: Plumbing and home services
+version: 2026.12.1
+niches: [home_services, plumbing, plumber, plumbers, hvac, electrician, electrical, roofing, roofer, landscaping, pest_control, cleaning, handyman, locksmith]
+
+# Assumed, not measured. See the note in core.yaml.
+economics:
+  monthly_enquiries: [25, 80]
+  close_rate_pct: [25, 50]
+  customer_value: [200, 900]
+
+patterns:
+  quote_form:
+    source: text
+    regex: '(free|get|request|instant)( an?| your| a free)? (quote|estimate)|request (service|a call ?back)|quote request'
+  dispatch:
+    source: text
+    regex: '24/7|24 hours?|emergency (service|plumb|repair|call[- ]?out)|same[- ]day (service|repair)|call now|schedule (a )?service|book (a |an )?(plumber|technician|engineer|service|visit)|we.ll be there'
+  service_area:
+    source: links
+    regex: 'service[-_ ]?areas?|areas?[-_ ]?(we[-_ ]?)?(serve|served|covered)|locations?(/|$)|cities[-_ ]?we[-_ ]?serve|coverage'
+  service_area_wording:
+    source: text
+    regex: 'service areas?|areas we (serve|cover)|proudly serving|serving the .{2,40} area|we (serve|cover) '
+
+rules:
+  - id: FOR-008-sticky-call
+    severity: medium
+    category: conversion
+    title: Call button does not stay in reach
+    detail: On a phone, no call button stays on screen once the visitor scrolls. Someone with a leak has to scroll back up to find the number.
+    recommendation: Pin a "Call now" button to the bottom of the screen on phones.
+    when:
+      all:
+        - {fact: mobile.measured, is: true}
+        - {fact: html.tel_links, gt: 0}
+        - {fact: mobile.sticky_call, is: false}
+    evidence: [html.tel_links, mobile.sticky_call]
+    dom: 'a[href^="tel:"]'
+    leak: [0.03, 0.12]
+
+  - id: FOR-008-quote-form
+    severity: medium
+    category: conversion
+    title: No quote request
+    detail: Nothing offering a quote, an estimate or a call back was found on the {crawl.read} page(s) read.
+    recommendation: Add a short "Request a quote" form (name, phone, what is wrong) and link it from the header.
+    when:
+      all:
+        - {fact: html.parsed, is: true}
+        - {fact: pattern.quote_form, is: false}
+    evidence: [crawl.read, crawl.read_urls, html.forms]
+    dom: form
+    leak: [0.04, 0.15]
+
+  - id: FOR-008-dispatch
+    severity: medium
+    category: conversion
+    title: No call to action for urgent jobs
+    detail: Nothing about emergency, same-day or bookable service was found on the {crawl.read} page(s) read.
+    recommendation: Say how fast you attend and when you are open, next to a button that calls or books.
+    when:
+      all:
+        - {fact: html.parsed, is: true}
+        - {fact: pattern.dispatch, is: false}
+    evidence: [crawl.read, crawl.read_urls]
+    leak: [0.03, 0.12]
+
+  - id: FOR-008-service-area
+    severity: low
+    category: seo
+    title: No service-area pages
+    detail: No page or wording naming the areas served was found on the {crawl.read} page(s) read, so searches for the trade plus a town have nothing to land on.
+    recommendation: Publish a page for each town or district you cover, each with its own useful detail rather than a copied template.
+    when:
+      all:
+        - {fact: html.parsed, is: true}
+        - {fact: crawl.read, gte: 3}
+        - {fact: pattern.service_area, is: false}
+        - {fact: pattern.service_area_wording, is: false}
+    evidence: [crawl.read, crawl.read_urls]
+    leak: [0.01, 0.06]

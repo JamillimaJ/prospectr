@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@import "../../../packages/prospectr-ui/theme.css";
+
+@layer base {
+  body {
+    background: var(--color-ink-50);
+  }
+
+  /* Tailwind's reset leaves buttons with the default cursor. */
+  button:not(:disabled),
+  [role="tab"] {
+    cursor: pointer;
+  }
+
+  dialog {
+    /* The page behind a modal must not scroll with it. */
+    overscroll-behavior: contain;
+  }
+}

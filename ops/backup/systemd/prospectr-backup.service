@@ -1,0 +1,33 @@
+# Scheduled Prospectr backup. Install with:
+#   sudo cp ops/backup/systemd/prospectr-backup.{service,timer} /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now prospectr-backup.timer
+#
+# /etc/prospectr/backup.env is root-owned, mode 0600, and holds the settings:
+#   PGHOST=...  PGPORT=5432  PGUSER=prospectr_backup  PGDATABASE=prospectr
+#   PGPASSFILE=/etc/prospectr/backup.pgpass
+#   BACKUP_DIR=/var/backups/prospectr
+#   EVIDENCE_DIR=/srv/prospectr/evidence
+#   BACKUP_AGE_RECIPIENT=age1...
+#   BACKUP_RETENTION_DAYS=14
+# No credential lives in this unit or in the repository.
+[Unit]
+Description=Prospectr backup (database and evidence)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/prospectr/backup.env
+ExecStart=/opt/prospectr/ops/backup/backup.sh
+# Copy the new set off the machine. A backup that shares a disk with the database
+# protects against a bad deploy, not against losing the server.
+# ExecStartPost=/usr/bin/rclone copy ${BACKUP_DIR} offsite:prospectr-backups --immutable
+User=prospectr-backup
+Group=prospectr-backup
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/backups/prospectr

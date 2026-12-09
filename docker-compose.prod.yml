@@ -1,0 +1,169 @@
+# Production topology: one front door, two colours (blue and green) of every app.
+#
+# Do not drive this file by hand. ops/deploy/switch.sh and ops/deploy/rollback.sh
+# start the right colour, gate on health, and move traffic. docs/OPERATIONS.md explains.
+#
+# Postgres is NOT defined here: production uses a managed or separately run database,
+# reached through DATABASE_URL. Secrets come from the environment (or a root-only env
+# file named in PROSPECTR_ENV_FILE), never from this file.
+#
+# Image references per colour are written by switch.sh into its state directory:
+#   BLUE_BACKEND_IMAGE, BLUE_ADMIN_IMAGE, BLUE_SITE_IMAGE and the GREEN_ equivalents.
+# Use digest references (name@sha256:...) in production, after ops/verify-image.sh passes.
+name: prospectr
+
+x-hardening: &hardening
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  networks: [backplane]
+  logging:
+    driver: json-file
+    options: {max-size: "20m", max-file: "5"}
+
+x-backend-env: &backend-env
+  ENV: prod
+  DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (the prospectr_app role)}
+  DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY}
+  RP_ID: ${RP_ID:?set RP_ID (bare host of the admin app)}
+  RP_NAME: ${RP_NAME:-Prospectr}
+  ADMIN_ORIGIN: ${ADMIN_ORIGIN:?set ADMIN_ORIGIN}
+  SITE_ORIGIN: ${SITE_ORIGIN:?set SITE_ORIGIN}
+  DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-prospectr}
+  EVIDENCE_DIR: /data/evidence
+  # The API is reachable only from the front door on the private network, and Caddy
+  # replaces any client-supplied X-Forwarded-For, so the header can be trusted here.
+  TRUST_PROXY_HEADERS: "true"
+  FORWARDED_ALLOW_IPS: "*"
+  HOME: /tmp
+
+x-api: &api
+  <<: *hardening
+  environment: *backend-env
+  read_only: true
+  tmpfs: ["/tmp"]
+  volumes: ["${PROSPECTR_EVIDENCE_DIR:-prospectr-evidence}:/data/evidence"]
+  stop_grace_period: 40s
+
+x-worker: &worker
+  <<: *hardening
+  command: ["python", "-m", "app.worker"]
+  environment: *backend-env
+  read_only: true
+  tmpfs: ["/tmp"]
+  shm_size: 1gb
+  volumes: ["${PROSPECTR_EVIDENCE_DIR:-prospectr-evidence}:/data/evidence"]
+  # A worker finishes the job in hand on SIGTERM. One job may run for 240 seconds
+  # (JOB_TIMEOUT_SECONDS), so give it longer than that before Docker sends SIGKILL.
+  stop_grace_period: 270s
+  # No port to probe. Liveness is the heartbeat row each worker keeps in the database.
+  healthcheck: {disable: true}
+
+x-site: &site
+  <<: *hardening
+  read_only: true
+  tmpfs: ["/tmp"]
+  stop_grace_period: 20s
+
+x-admin: &admin
+  <<: *hardening
+  read_only: true
+  tmpfs: ["/tmp"]
+  stop_grace_period: 10s
+
+services:
+  # ---- front door -----------------------------------------------------------
+  caddy:
+    # Caddy 2.11.9
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE"]
+    networks: [backplane]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS (for example prospectr.example)}
+      ADMIN_ADDRESS: ${ADMIN_ADDRESS:?set ADMIN_ADDRESS (for example admin.prospectr.example)}
+    ports:
+      # Loopback unless told otherwise. A public host sets FRONT_BIND=0.0.0.0.
+      - "${FRONT_BIND:-127.0.0.1}:${HTTP_PORT:-80}:80"
+      - "${FRONT_BIND:-127.0.0.1}:${HTTPS_PORT:-443}:443"
+      - "${FRONT_BIND:-127.0.0.1}:${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./ops/deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # switch.sh writes active.caddy here, then asks Caddy to reload.
+      - ${PROSPECTR_STATE_DIR:-./ops/deploy/state}:/etc/caddy/state:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging:
+      driver: json-file
+      options: {max-size: "20m", max-file: "5"}
+
+  # ---- one-shot schema migration, run by switch.sh --------------------------
+  migrate:
+    profiles: [tools]
+    image: ${MIGRATE_IMAGE:-prospectr-backend:local}
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    networks: [backplane]
+    environment:
+      # Owner credentials exist only for the length of this run.
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
+    healthcheck: {disable: true}
+
+  # ---- blue -----------------------------------------------------------------
+  api-blue:
+    <<: *api
+    profiles: [blue]
+    image: ${BLUE_BACKEND_IMAGE:-prospectr-backend:local}
+  worker-blue:
+    <<: *worker
+    profiles: [blue]
+    image: ${BLUE_BACKEND_IMAGE:-prospectr-backend:local}
+  site-blue:
+    <<: *site
+    profiles: [blue]
+    image: ${BLUE_SITE_IMAGE:-prospectr-site:local}
+  admin-blue:
+    <<: *admin
+    profiles: [blue]
+    image: ${BLUE_ADMIN_IMAGE:-prospectr-admin:local}
+
+  # ---- green ----------------------------------------------------------------
+  api-green:
+    <<: *api
+    profiles: [green]
+    image: ${GREEN_BACKEND_IMAGE:-prospectr-backend:local}
+  worker-green:
+    <<: *worker
+    profiles: [green]
+    image: ${GREEN_BACKEND_IMAGE:-prospectr-backend:local}
+  site-green:
+    <<: *site
+    profiles: [green]
+    image: ${GREEN_SITE_IMAGE:-prospectr-site:local}
+  admin-green:
+    <<: *admin
+    profiles: [green]
+    image: ${GREEN_ADMIN_IMAGE:-prospectr-admin:local}
+
+networks:
+  backplane:
+
+volumes:
+  caddy-data:
+  caddy-config:
+  # Used when PROSPECTR_EVIDENCE_DIR is not set to a host path. Both colours share it:
+  # evidence is content-addressed, so two versions writing at once cannot collide.
+  prospectr-evidence:

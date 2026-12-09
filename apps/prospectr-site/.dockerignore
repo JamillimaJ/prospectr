@@ -1,0 +1,10 @@
+# Allow-list: nothing enters the build context unless it is named here.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!src
+!public
+**/.env
+**/.env.*

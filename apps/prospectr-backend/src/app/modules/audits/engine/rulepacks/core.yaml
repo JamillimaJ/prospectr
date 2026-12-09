@@ -1,0 +1,325 @@
+# Core checks, applied to every audit.
+#
+# Changing a rule, a threshold or a leak share changes what audits say, so bump
+# `version` with every edit. Stored audits keep the version that produced them.
+#
+# `leak` is the share of web enquiries plausibly lost to an issue, as
+# [cautious, hopeful]. These shares are assumptions, shown as such on every
+# report, and only ever produce a range.
+key: core
+name: Core checks
+version: 2026.12.1
+niches: ["*"]
+
+# Assumed starting points for a small local business. They are not measurements
+# and not benchmarks: a report says so, and an operator replaces them with the
+# business's own numbers before quoting a figure to anyone.
+economics:
+  monthly_enquiries: [20, 60]
+  close_rate_pct: [20, 40]
+  customer_value: [150, 600]
+
+rules:
+  # ---- reachability (FR-FOR-001) ----
+  - id: FOR-001-unreachable
+    severity: critical
+    category: availability
+    title: Site does not load
+    detail: The site could not be reached ({reach.error}), so every visitor is being turned away.
+    recommendation: Check that the domain has not lapsed and that hosting is paid and running, then confirm the DNS records point at the live server.
+    when: {fact: reach.ok, is: false}
+    evidence: [reach.error, reach.redirects]
+    leak: [0.9, 1.0]
+
+  - id: FOR-001-server-error
+    severity: critical
+    category: availability
+    title: Site returns an error
+    detail: The home page answers with HTTP {reach.status}.
+    recommendation: Read the server's error log for the failing request. A plugin update, a full disk or an expired database password are the usual causes.
+    when: {fact: reach.status, gte: 500}
+    evidence: [reach.status]
+    trace: document
+    leak: [0.8, 1.0]
+
+  - id: FOR-001-client-error
+    severity: critical
+    category: availability
+    title: Home page is missing
+    detail: The home page answers with HTTP {reach.status}.
+    recommendation: Restore the home page or point the domain at the page that replaced it.
+    when: {all: [{fact: reach.status, gte: 400}, {fact: reach.status, lt: 500}]}
+    evidence: [reach.status]
+    trace: document
+    leak: [0.8, 1.0]
+
+  - id: FOR-001-redirects
+    severity: low
+    category: performance
+    title: Long redirect chain
+    detail: Visitors pass through {reach.redirects} redirects before the page loads.
+    recommendation: Send every old address straight to the final one in a single redirect.
+    when: {fact: reach.redirects, gte: 3}
+    evidence: [reach.redirects, reach.chain]
+    leak: [0.0, 0.01]
+
+  - id: FOR-003-ttfb
+    severity: medium
+    category: performance
+    title: Server is slow to respond
+    detail: The server took {reach.ttfb_ms} ms to start answering. Under 800 ms is the usual target.
+    recommendation: Turn on page caching, and if the host is a cheap shared plan, move to one with a server near your customers.
+    when: {fact: reach.ttfb_ms, gt: 1500}
+    evidence: [reach.ttfb_ms]
+    trace: document
+    leak: [0.01, 0.04]
+
+  # ---- TLS (FR-FOR-002) ----
+  - id: FOR-002-tls
+    severity: critical
+    category: security
+    title: No valid security certificate
+    detail: Browsers show a "Not secure" warning before the site loads ({tls.error}).
+    recommendation: Install a certificate. Most hosts issue a free one from Let's Encrypt with one switch in the control panel.
+    when: {fact: tls.ok, is: false}
+    evidence: [tls.error]
+    leak: [0.15, 0.4]
+
+  - id: FOR-002-expired
+    severity: critical
+    category: security
+    title: Security certificate expired
+    detail: The certificate expired {tls.days_expired} day(s) ago.
+    recommendation: Renew the certificate today and turn on automatic renewal so it cannot lapse again.
+    when: {fact: tls.days_left, lt: 0}
+    evidence: [tls.expires_at, tls.days_left]
+    leak: [0.3, 0.7]
+
+  - id: FOR-002-expiring
+    severity: high
+    category: security
+    title: Security certificate expires soon
+    detail: The certificate expires in {tls.days_left} day(s).
+    recommendation: Renew it now and turn on automatic renewal.
+    when: {all: [{fact: tls.days_left, gte: 0}, {fact: tls.days_left, lte: 14}]}
+    evidence: [tls.expires_at, tls.days_left]
+
+  - id: FOR-002-no-redirect
+    severity: high
+    category: security
+    title: Site stays on insecure http
+    detail: HTTPS works, but visitors are not sent to it.
+    recommendation: Add a permanent redirect from http to https, at the host or in the site's settings.
+    when: {all: [{fact: tls.ok, is: true}, {fact: reach.final_https, is: false}]}
+    evidence: [reach.final_url]
+    leak: [0.02, 0.08]
+
+  - id: FOR-002-mixed-content
+    severity: medium
+    category: security
+    title: Secure page loads insecure files
+    detail: "{html.mixed_content} file(s) load over plain http, which browsers block or flag."
+    recommendation: Change each of those addresses to https, or host the file on the site itself.
+    when: {fact: html.mixed_content, gt: 0}
+    evidence: [html.mixed_examples]
+    dom: '[src^="http://"], link[href^="http://"]'
+    leak: [0.0, 0.02]
+
+  # ---- stack (FR-FOR-006) ----
+  - id: FOR-006-old-jquery
+    severity: low
+    category: security
+    title: Outdated script library
+    detail: The site runs jQuery {stack.jquery_version}, a line that no longer gets fixes.
+    recommendation: Update the theme or the plugin that loads it. If neither has a newer release, that is a sign the site's software is no longer maintained.
+    when: {fact: stack.jquery_major, in: [1, 2]}
+    evidence: [stack.jquery_version]
+    dom: 'script[src*="jquery"]'
+    trace: jquery
+
+  # ---- mobile (FR-FOR-005) ----
+  - id: FOR-005-viewport
+    severity: high
+    category: mobile
+    title: Not set up for phones
+    detail: There is no viewport tag, so phones show a shrunken desktop page.
+    recommendation: Add a viewport meta tag and make sure the layout responds to narrow screens. On an old theme this usually means a rebuild.
+    when: {fact: html.has_viewport, is: false}
+    dom: head
+    leak: [0.08, 0.25]
+
+  - id: FOR-005-overflow
+    severity: high
+    category: mobile
+    title: Page is wider than a phone screen
+    detail: Content spills {mobile.overflow_px} pixels past the screen edge, so visitors must scroll sideways.
+    recommendation: Find the element that is wider than the screen (often a fixed-width image, table or embed) and let it shrink.
+    when: {fact: mobile.overflow_px, gt: 4}
+    evidence: [mobile.scroll_width, mobile.client_width]
+    leak: [0.03, 0.12]
+
+  - id: FOR-005-broken-images
+    severity: medium
+    category: mobile
+    title: Broken images
+    detail: "{mobile.broken_images} image(s) fail to load."
+    recommendation: Upload the missing files again or remove the tags that point at them.
+    when: {fact: mobile.broken_images, gt: 0}
+    evidence: [mobile.broken_examples]
+    trace: failed
+    leak: [0.0, 0.03]
+
+  - id: FOR-005-tap-targets
+    severity: low
+    category: mobile
+    title: Buttons and links are hard to tap
+    detail: "{mobile.small_tap_targets} of {mobile.tap_targets} tap targets are smaller than 32 pixels."
+    recommendation: Give buttons and menu links at least 44 by 44 pixels of touch area, with space between them.
+    when: {all: [{fact: mobile.tap_targets, gte: 8}, {fact: mobile.small_tap_share, gt: 0.4}]}
+    evidence: [mobile.small_tap_targets, mobile.tap_targets]
+    leak: [0.0, 0.03]
+
+  # ---- Core Web Vitals, lab, throttled phone (FR-FOR-014) ----
+  - id: FOR-014-lcp-poor
+    severity: high
+    category: performance
+    title: Slow to show the main content
+    detail: The largest element took {vitals.lcp_s:.1f}s to appear on a throttled phone. Under 2.5s is the usual target.
+    recommendation: Compress and resize the main image, serve it in a modern format, and stop scripts from blocking the first paint.
+    when: {fact: vitals.lcp_ms, gt: 4000}
+    evidence: [vitals.lcp_ms, vitals.profile]
+    trace: slowest
+    leak: [0.05, 0.2]
+
+  - id: FOR-014-lcp-slow
+    severity: medium
+    category: performance
+    title: Main content appears slowly
+    detail: The largest element took {vitals.lcp_s:.1f}s to appear on a throttled phone. Under 2.5s is the usual target.
+    recommendation: Compress and resize the main image and defer scripts that are not needed for the first screen.
+    when: {all: [{fact: vitals.lcp_ms, gt: 2500}, {fact: vitals.lcp_ms, lte: 4000}]}
+    evidence: [vitals.lcp_ms, vitals.profile]
+    trace: slowest
+    leak: [0.02, 0.08]
+
+  - id: FOR-014-cls
+    severity: medium
+    category: performance
+    title: Page jumps around while loading
+    detail: Layout shift measured {vitals.cls}. Under 0.1 is the usual target.
+    recommendation: Give images, embeds and ad slots a fixed width and height so the page reserves their space before they load.
+    when: {fact: vitals.cls, gt: 0.25}
+    evidence: [vitals.cls, vitals.profile]
+    leak: [0.01, 0.04]
+
+  - id: FOR-014-inp-poor
+    severity: high
+    category: performance
+    title: Page is slow to react to taps
+    detail: The slowest of {vitals.interactions} test taps took {vitals.inp_ms} ms to show a response on a throttled phone. Under 200 ms is the usual target.
+    recommendation: Cut the JavaScript that runs on every tap. Chat widgets, sliders and tag managers stacked on one page are the usual cause.
+    when: {fact: vitals.inp_ms, gt: 500}
+    evidence: [vitals.inp_ms, vitals.interactions, vitals.profile]
+    leak: [0.03, 0.1]
+
+  - id: FOR-014-inp-slow
+    severity: medium
+    category: performance
+    title: Taps feel sluggish
+    detail: The slowest of {vitals.interactions} test taps took {vitals.inp_ms} ms to show a response on a throttled phone. Under 200 ms is the usual target.
+    recommendation: Defer scripts that are not needed straight away and remove widgets nobody uses.
+    when: {all: [{fact: vitals.inp_ms, gt: 200}, {fact: vitals.inp_ms, lte: 500}]}
+    evidence: [vitals.inp_ms, vitals.interactions, vitals.profile]
+    leak: [0.01, 0.05]
+
+  # ---- local SEO (FR-FOR-011) ----
+  - id: FOR-011-title
+    severity: medium
+    category: seo
+    title: Page has no title
+    detail: Search results and browser tabs have nothing to show for this page.
+    recommendation: Write a title that names the business, what it does and where, in under 60 characters.
+    when: {all: [{fact: html.parsed, is: true}, {fact: html.title, empty: true}]}
+    dom: head
+    leak: [0.01, 0.05]
+
+  - id: FOR-011-description
+    severity: low
+    category: seo
+    title: No meta description
+    detail: Search engines will write their own summary for this page.
+    recommendation: Add one or two sentences that say what a customer gets and how to reach you.
+    when: {all: [{fact: html.parsed, is: true}, {fact: html.description, empty: true}]}
+    dom: head
+
+  - id: FOR-011-schema
+    severity: low
+    category: seo
+    title: No business details for search engines
+    detail: No LocalBusiness structured data was found, which helps map and local results.
+    recommendation: Add LocalBusiness structured data with the name, address, phone number and opening hours.
+    when: {fact: html.local_schema, is: false}
+    evidence: [html.schema_types]
+    dom: 'script[type="application/ld+json"]'
+    leak: [0.0, 0.03]
+
+  - id: FOR-011-sitemap
+    severity: low
+    category: seo
+    title: No sitemap
+    detail: Search engines have no list of this site's pages to work from.
+    recommendation: Publish a sitemap.xml and name it in robots.txt. Every mainstream site builder can generate one.
+    when: {fact: site.sitemap, is: false}
+    trace: sitemap
+
+  # ---- conversion (FR-FOR-007, FR-FOR-008) ----
+  - id: FOR-008-click-to-call
+    severity: medium
+    category: conversion
+    title: No tap-to-call number
+    detail: No phone link was found, so a visitor on a phone cannot call with one tap.
+    recommendation: Make the phone number a tel link in the header, so it is one tap away on every page.
+    when: {all: [{fact: html.parsed, is: true}, {fact: html.tel_links, empty: true}]}
+    dom: header
+    leak: [0.03, 0.12]
+
+  - id: FOR-007-no-capture
+    severity: high
+    category: conversion
+    title: No way to book or enquire online
+    detail: No booking tool, booking link or form was found on the home page.
+    recommendation: Add a short enquiry form and, if the work is by appointment, an online booking tool.
+    when:
+      all:
+        - {fact: html.parsed, is: true}
+        - {fact: stack.booking, empty: true}
+        - {fact: links.booking, is: false}
+        - {fact: html.forms, empty: true}
+    evidence: [html.forms, stack.names]
+    leak: [0.08, 0.25]
+
+  - id: FOR-007-no-booking
+    severity: medium
+    category: conversion
+    title: No online booking
+    detail: There is a form, but nothing that lets a customer pick a time themselves.
+    recommendation: Add an online booking tool so customers can take a slot without waiting for a reply.
+    when:
+      all:
+        - {fact: stack.booking, empty: true}
+        - {fact: links.booking, is: false}
+        - {fact: html.forms, gt: 0}
+    evidence: [html.forms, stack.names]
+    dom: form
+    leak: [0.03, 0.12]
+
+  # ---- crawl (FR-FOR-003) ----
+  - id: FOR-003-dead-links
+    severity: medium
+    category: availability
+    title: Broken links on the site
+    detail: "{crawl.dead} of {crawl.pages} linked pages fail to load."
+    recommendation: Fix or remove each broken link, and redirect any page that has moved.
+    when: {fact: crawl.dead, gt: 0}
+    evidence: [crawl.dead_examples]
+    leak: [0.01, 0.05]

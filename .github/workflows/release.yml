@@ -1,0 +1,191 @@
+# Release: build the three images, push them to GHCR, sign them, attach provenance
+# and an SBOM, and verify all of it before the job is allowed to finish (FR-SEC-014).
+#
+# Signing is keyless. There is no signing key to store or leak: cosign asks GitHub
+# for a short-lived OIDC token that says "this is release.yml in this repository at
+# this tag", Fulcio issues a ten-minute certificate for that identity, and the
+# signature is recorded in the public Rekor transparency log.
+# ops/verify-image.sh checks exactly that identity before a deploy.
+#
+# Third-party actions are pinned to a full commit SHA, with the release in a comment.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+# Nothing by default. Each job asks for exactly what it uses.
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  # A release never ships a dependency with a known high or critical vulnerability.
+  scan:
+    name: Dependency scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.26"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - run: make deps-scan
+
+  image:
+    name: Build, sign and attest (${{ matrix.name }})
+    needs: scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read       # check out the tag
+      packages: write      # push the image, its signature and its attestations to GHCR
+      id-token: write      # the OIDC token that keyless signing is bound to
+      attestations: write  # store the build provenance attestation with GitHub
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            context: apps/prospectr-backend
+            build-contexts: ""
+          - name: admin
+            context: apps/prospectr-admin
+            build-contexts: ui=packages/prospectr-ui
+          - name: site
+            context: apps/prospectr-site
+            build-contexts: ui=packages/prospectr-ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # GHCR image names must be lower case, and the owner's login may not be.
+      - name: Work out the image name
+        id: name
+        run: echo "image=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/prospectr-${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+        env:
+          IMAGE_NAME: ${{ matrix.name }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.name.outputs.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=long
+
+      # BuildKit attaches its own SLSA provenance and SPDX SBOM to the image index.
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          build-contexts: ${{ matrix.build-contexts }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Only the site compiles a setting in: its canonical public origin,
+          # from the repository variable SITE_URL.
+          build-args: ${{ matrix.name == 'site' && format('VITE_SITE_URL={0}', vars.SITE_URL || 'https://prospectr.example') || '' }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }},mode=max
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # A CycloneDX SBOM of what is actually inside the pushed image, by digest.
+      - name: Generate the image SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}
+          format: cyclonedx-json
+          output-file: prospectr-${{ matrix.name }}.image.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      # Always sign the digest, never a tag: a tag can be moved after the fact.
+      - name: Sign the image (keyless)
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+
+      - name: Attest the SBOM (keyless)
+        run: cosign attest --yes --type cyclonedx --predicate "prospectr-${IMAGE_NAME}.image.cdx.json" "${IMAGE}@${DIGEST}"
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE_NAME: ${{ matrix.name }}
+
+      - name: Attest build provenance (SLSA, stored with GitHub and in the registry)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.name.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      # The release is not done until an outsider's check passes. This is the same
+      # script an operator runs before deploying.
+      - name: Verify the signature and the SBOM attestation
+        run: ops/verify-image.sh "${IMAGE}@${DIGEST}"
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          COSIGN_REPO: ${{ github.repository }}
+
+      - name: Verify the provenance attestation
+        run: gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo "${GITHUB_REPOSITORY}"
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Upload the image SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-image-${{ matrix.name }}
+          path: prospectr-${{ matrix.name }}.image.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Summary
+        run: |
+          {
+            echo "### prospectr-${IMAGE_NAME}"
+            echo ""
+            echo "Deploy this reference, by digest:"
+            echo ""
+            echo '```'
+            echo "${IMAGE}@${DIGEST}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE_NAME: ${{ matrix.name }}

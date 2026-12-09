@@ -1,0 +1,39 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "HOST=127.0.0.1 PORT=4175 node ../.output/server/index.mjs",
+      "startServerReadyPattern": "Listening|localhost|127\\.0\\.0\\.1",
+      "startServerReadyTimeout": 30000,
+      "numberOfRuns": 3,
+      "url": [
+        "http://127.0.0.1:4175/",
+        "http://127.0.0.1:4175/free-audit",
+        "http://127.0.0.1:4175/services",
+        "http://127.0.0.1:4175/services/website-audit",
+        "http://127.0.0.1:4175/solutions",
+        "http://127.0.0.1:4175/industries/dental-clinics",
+        "http://127.0.0.1:4175/tools/roi-calculator",
+        "http://127.0.0.1:4175/pricing",
+        "http://127.0.0.1:4175/contact",
+        "http://127.0.0.1:4175/faq"
+      ],
+      "settings": {
+        "chromeFlags": "--headless=new --no-sandbox"
+      }
+    },
+    "assert": {
+      "assertions": {
+        "largest-contentful-paint": ["error", { "maxNumericValue": 2500, "aggregationMethod": "median" }],
+        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1, "aggregationMethod": "median" }],
+        "total-blocking-time": ["error", { "maxNumericValue": 200, "aggregationMethod": "median" }],
+        "categories:performance": ["error", { "minScore": 0.9, "aggregationMethod": "median" }],
+        "categories:accessibility": ["error", { "minScore": 0.95, "aggregationMethod": "median" }],
+        "categories:seo": ["error", { "minScore": 0.95, "aggregationMethod": "median" }]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "./lhci-report"
+    }
+  }
+}

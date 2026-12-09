@@ -1,0 +1,12 @@
+# Every hour, which is what makes the stated recovery point objective one hour.
+# Persistent=true runs a missed backup as soon as the machine is back.
+[Unit]
+Description=Hourly Prospectr backup
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

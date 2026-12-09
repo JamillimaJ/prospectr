@@ -1,0 +1,12 @@
+# Allow-list: nothing enters the build context unless it is named here.
+# This keeps .env, var/ (evidence, logs), tests and caches out by construction.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!src
+!migrations
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

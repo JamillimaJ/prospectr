@@ -1,0 +1,13 @@
+# yamllint rules for the workflow and compose files. Run by ops/supply-chain/lint.sh.
+extends: default
+
+rules:
+  # Pinned action SHAs with a version comment, and image digests, run long.
+  line-length:
+    max: 200
+  # GitHub's `on:` key is not a boolean.
+  truthy:
+    check-keys: false
+  document-start: disable
+  comments:
+    min-spaces-from-content: 1

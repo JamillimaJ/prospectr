@@ -1,0 +1,75 @@
+# Dental practices (FR-FOR-007): scheduling widgets, intake forms, emergency callouts.
+#
+# Each rule here reports something that was not found on the pages that were
+# read. The finding says how many pages that was, because "not found on four
+# pages" is a fact and "the practice has none" would be a guess.
+key: dental
+name: Dental practices
+version: 2026.12.1
+niches: [dental, dentist, dentists, dental_practice, orthodontist, orthodontics]
+
+# Assumed, not measured. See the note in core.yaml.
+economics:
+  monthly_enquiries: [30, 90]
+  close_rate_pct: [30, 55]
+  customer_value: [300, 1200]
+
+patterns:
+  scheduling_widget:
+    source: html
+    regex: 'nexhealth\.com|localmed\.com|zocdoc\.com|opencare\.com|flexbook\.me|modento\.io|getweave\.com|lh360\.com|solutionreach\.com|yapiapp\.io|dentalxchange|patientconnect365|calendly\.com|acuityscheduling\.com|squarespacescheduling\.com'
+  booking_wording:
+    source: text
+    regex: 'book (an |your )?appointment online|book online|schedule (an |your )?appointment|request (an |your )?appointment|online booking'
+  intake_form:
+    source: text
+    regex: 'new[- ]patient forms?|patient forms?|intake forms?|registration forms?|medical history form|patient paperwork'
+  emergency:
+    source: text
+    regex: 'dental emergenc|emergency (dental|dentist|dentistry|appointment|care|visit)|same[- ]day (appointment|emergency|care)|toothache|knocked[- ]out tooth'
+
+rules:
+  - id: FOR-007-dental-scheduling
+    severity: high
+    category: conversion
+    title: Patients cannot book online
+    detail: No scheduling tool and no "book an appointment" wording was found on the {crawl.read} page(s) read.
+    recommendation: Add online scheduling that writes into the practice calendar, and put a "Book an appointment" button in the header of every page.
+    when:
+      all:
+        - {fact: html.parsed, is: true}
+        - {fact: pattern.scheduling_widget, is: false}
+        - {fact: pattern.booking_wording, is: false}
+        - {fact: stack.booking, empty: true}
+    evidence: [crawl.read, crawl.read_urls, stack.names]
+    dom: header
+    leak: [0.1, 0.3]
+    replaces: [FOR-007-no-capture, FOR-007-no-booking]
+
+  - id: FOR-007-dental-intake
+    severity: medium
+    category: conversion
+    title: No new-patient forms online
+    detail: Nothing about new-patient or intake forms was found on the {crawl.read} page(s) read, so first visits start with paperwork in the waiting room.
+    recommendation: Publish the new-patient forms so they can be completed before the visit, ideally as an online form rather than a PDF.
+    when:
+      all:
+        - {fact: html.parsed, is: true}
+        - {fact: crawl.read, gte: 3}
+        - {fact: pattern.intake_form, is: false}
+    evidence: [crawl.read, crawl.read_urls]
+    leak: [0.01, 0.05]
+
+  - id: FOR-007-dental-emergency
+    severity: medium
+    category: conversion
+    title: No emergency callout
+    detail: Nothing about dental emergencies or same-day care was found on the {crawl.read} page(s) read.
+    recommendation: Say plainly whether the practice sees emergencies, and put the number to call at the top of the home page.
+    when:
+      all:
+        - {fact: html.parsed, is: true}
+        - {fact: crawl.read, gte: 3}
+        - {fact: pattern.emergency, is: false}
+    evidence: [crawl.read, crawl.read_urls]
+    leak: [0.02, 0.08]

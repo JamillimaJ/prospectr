@@ -1,0 +1,62 @@
+# Bring up what the browser suites drive: Postgres, the schema, the API and one worker.
+#
+# Postgres comes from docker-compose.dev.yml rather than a job service container on
+# purpose: the admin suite's helpers run `docker exec prospectr-dev-postgres-1 psql ...`,
+# and only the compose project produces that container name.
+#
+# Every value written here is a development default that is already public in
+# apps/prospectr-backend/.env.example, plus an encryption key generated for this run.
+name: Start the Prospectr stack
+description: Postgres, migrations, the API on 127.0.0.1:8010 and one worker, for end-to-end tests.
+
+runs:
+  using: composite
+  steps:
+    - name: Install uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.11.26"
+        enable-cache: true
+        cache-dependency-glob: apps/prospectr-backend/uv.lock
+
+    - name: Install backend dependencies and the audit browser
+      shell: bash
+      working-directory: apps/prospectr-backend
+      run: |
+        uv sync --frozen
+        uv run playwright install --with-deps chromium
+
+    - name: Write the backend .env for this run
+      shell: bash
+      working-directory: apps/prospectr-backend
+      run: |
+        cp .env.example .env
+        key="$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+        echo "::add-mask::$key"
+        sed -i "s|^DATA_ENCRYPTION_KEY=.*|DATA_ENCRYPTION_KEY=$key|" .env
+
+    - name: Start Postgres and apply migrations
+      shell: bash
+      run: make db-up migrate
+
+    - name: Start the API and a worker
+      shell: bash
+      working-directory: apps/prospectr-backend
+      run: |
+        mkdir -p var
+        nohup uv run uvicorn app.main:app --host 127.0.0.1 --port 8010 > var/api.log 2>&1 &
+        nohup uv run python -m app.worker > var/worker.log 2>&1 &
+        for attempt in $(seq 1 60); do
+          if curl -fsS http://127.0.0.1:8010/api/health > /dev/null; then
+            echo "API healthy after ${attempt}s"
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "The API did not become healthy" >&2
+        tail -50 var/api.log >&2
+        exit 1
+
+    - name: Create the default tenant
+      shell: bash
+      run: make bootstrap-admin EMAIL=ci-bootstrap@example.com NAME="CI Bootstrap"

@@ -1,0 +1,96 @@
+/*
+ * Prospectr design tokens, shared by the public site and the admin app.
+ * Import after Tailwind:
+ *
+ *   @import "tailwindcss";
+ *   @import "../../../packages/prospectr-ui/theme.css";
+ *
+ * Direction: an instrument, not a brochure. Deep ink, one teal accent, numbers
+ * set in mono. Colour carries meaning (severity, state) and is never decoration.
+ */
+
+@theme {
+  /* Ink: text, chrome, dark surfaces. */
+  --color-ink-950: #0a1326;
+  --color-ink-900: #0e1a33;
+  --color-ink-800: #17274a;
+  --color-ink-700: #243862;
+  --color-ink-600: #3a4f7a;
+  --color-ink-500: #5b6c8f;
+  --color-ink-400: #8794ae;
+  --color-ink-300: #b4bdcf;
+  --color-ink-200: #d8dde8;
+  --color-ink-100: #ebeef4;
+  --color-ink-50: #f5f7fa;
+
+  /* Teal: the single accent. 700 is the lowest step that passes AA under white text. */
+  --color-teal-900: #064a42;
+  --color-teal-800: #095f54;
+  --color-teal-700: #0b7466;
+  --color-teal-600: #0f9d8a;
+  --color-teal-500: #14b8a2;
+  --color-teal-300: #7fdccd;
+  --color-teal-100: #d5f3ee;
+  --color-teal-50: #ecfaf7;
+
+  /* Surfaces. Paper is the public site's warm white; the admin app uses ink-50. */
+  --color-paper: #fbfaf7;
+  --color-surface: #ffffff;
+
+  /* Severity and state. Each pair is text-on-tint and passes AA. */
+  --color-critical: #b42318;
+  --color-critical-tint: #fee4e2;
+  --color-high: #b54708;
+  --color-high-tint: #fef0c7;
+  --color-medium: #7a5c00;
+  --color-medium-tint: #fdf3c4;
+  --color-low: #175cd3;
+  --color-low-tint: #d9eaff;
+  --color-success: #067647;
+  --color-success-tint: #d3f8df;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-card: 0 1px 2px rgb(14 26 51 / 0.06), 0 1px 1px rgb(14 26 51 / 0.04);
+  --shadow-raised: 0 8px 24px -6px rgb(14 26 51 / 0.14), 0 2px 6px rgb(14 26 51 / 0.06);
+  --shadow-overlay: 0 24px 64px -12px rgb(14 26 51 / 0.28);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink-900);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* One focus treatment everywhere, visible on light and dark surfaces. */
+  :focus-visible {
+    outline: 2px solid var(--color-teal-600);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Numbers that people compare line up. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

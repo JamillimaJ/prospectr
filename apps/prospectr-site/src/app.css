@@ -1,0 +1,350 @@
+@import "tailwindcss";
+@import "../../../packages/prospectr-ui/theme.css";
+
+/*
+ * Site-level styles. Colours, fonts, radii and shadows all come from the shared
+ * theme above; nothing here defines a new colour.
+ */
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: 1rem;
+    line-height: 1.6;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  /* The main region takes programmatic focus after navigation; it needs no ring. */
+  main:focus {
+    outline: none;
+  }
+
+  ::selection {
+    background: var(--color-teal-100);
+    color: var(--color-ink-950);
+  }
+}
+
+@layer components {
+  .shell {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .shell {
+      padding-inline: 2rem;
+    }
+  }
+
+  /* Small mono label used above headings and on instrument readouts. */
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-teal-800);
+  }
+
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.625rem 1.125rem;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+  .btn[disabled],
+  .btn[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  .btn-primary {
+    background: var(--color-teal-700);
+    color: #fff;
+  }
+  .btn-primary:hover:not([disabled]) {
+    background: var(--color-teal-800);
+  }
+  .btn-ink {
+    background: var(--color-ink-900);
+    color: #fff;
+  }
+  .btn-ink:hover:not([disabled]) {
+    background: var(--color-ink-800);
+  }
+  .btn-ghost {
+    background: var(--color-surface);
+    border-color: var(--color-ink-300);
+    color: var(--color-ink-900);
+  }
+  .btn-ghost:hover:not([disabled]) {
+    border-color: var(--color-ink-500);
+    background: var(--color-ink-50);
+  }
+
+  .field-label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-ink-900);
+    margin-bottom: 0.375rem;
+  }
+  .field-input {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-ink-400);
+    background: var(--color-surface);
+    color: var(--color-ink-950);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .field-input::placeholder {
+    color: var(--color-ink-500);
+  }
+  .field-input:hover {
+    border-color: var(--color-ink-600);
+  }
+  .field-input:focus-visible {
+    outline: 2px solid var(--color-teal-600);
+    outline-offset: 1px;
+    border-color: var(--color-teal-700);
+    border-radius: var(--radius-md);
+  }
+  .field-input[aria-invalid="true"] {
+    border-color: var(--color-critical);
+  }
+  .field-hint {
+    margin-top: 0.375rem;
+    font-size: 0.8125rem;
+    color: var(--color-ink-600);
+  }
+  .field-error {
+    margin-top: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-critical);
+  }
+
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-ink-200);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+
+  .link {
+    /* On an inline link this padding adds no height to the line, only to the pointer target (WCAG 2.5.8). */
+    padding-block: 0.25rem;
+    color: var(--color-teal-800);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    color: var(--color-teal-900);
+    text-decoration-thickness: 2px;
+  }
+
+  /* Long-form copy: legal pages and explanatory articles. */
+  .prose-doc {
+    max-width: 44rem;
+  }
+  .prose-doc h2 {
+    font-size: 1.375rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .prose-doc p,
+  .prose-doc ul {
+    margin-bottom: 1rem;
+    color: var(--color-ink-800);
+  }
+  .prose-doc ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .prose-doc li {
+    margin-bottom: 0.375rem;
+  }
+
+  /* The honeypot must stay in the DOM and out of sight, reach and the tab order. */
+  .hp-field {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .spin {
+    animation: spin 0.9s linear infinite;
+  }
+  .pulse-dot {
+    animation: pulse-dot 1.2s ease-in-out infinite;
+  }
+
+  /* Upload progress bars take the accent colour instead of the browser's blue. */
+  .upload-progress {
+    accent-color: var(--color-teal-700);
+  }
+
+  /*
+   * The ROI report (/tools/roi-calculator?print=1). On screen it is shown as an A4
+   * sheet on the page background. In print it fills exactly one page: see below.
+   */
+  .roi-report {
+    box-sizing: border-box;
+    width: 210mm;
+    max-width: 100%;
+    min-height: 297mm;
+    margin-block: 2rem;
+    padding: 14mm;
+    border: 1px solid var(--color-ink-200);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
+/*
+ * The consent banner is in the server's HTML so that it paints with the page. A script in
+ * the document head adds this class before the first paint when the browser has already
+ * answered; lib/consent.ts takes it off again once the stored state has been read.
+ */
+html.consent-answered #consent-banner {
+  display: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/*
+ * Print. Two cases:
+ *  - any ordinary page printed from the browser: chrome and forms drop away, text
+ *    goes black on white, links show where they point, blocks avoid splitting;
+ *  - the ROI report, which the PDF service prints: one A4 sheet, edge to edge,
+ *    with its own inner margin, whatever margins the printing browser applies.
+ */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+@page report {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html {
+    background: #fff;
+    scroll-behavior: auto;
+  }
+  body {
+    min-height: 0;
+    font-size: 11pt;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .shell {
+    max-width: none;
+    padding-inline: 0;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  .card,
+  section,
+  figure,
+  table,
+  li {
+    break-inside: avoid;
+  }
+  .card {
+    box-shadow: none;
+  }
+  /* A printed link is no use without its address. Skip in-page and script links. */
+  main a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+  /* Sticky positioning repeats or overlaps on paper. */
+  .lg\:sticky {
+    position: static !important;
+  }
+
+  .roi-report {
+    page: report;
+    width: 100%;
+    max-width: none;
+    /* One page tall, less a hair, so rounding can never start a second sheet. */
+    height: calc(100vh - 0.5mm);
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+    overflow: hidden;
+    break-inside: avoid;
+    break-after: avoid;
+  }
+}

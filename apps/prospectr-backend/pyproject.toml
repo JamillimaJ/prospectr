@@ -1,0 +1,77 @@
+[project]
+name = "prospectr-backend"
+version = "0.1.0"
+description = "Prospectr API and workers"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    # FastAPI 0.165 calls opentelemetry's get_logger() positionally; 1.46 made
+    # those arguments keyword-only and every request fails. Lift once FastAPI catches up.
+    "opentelemetry-api>=1.44,<1.46",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "email-validator>=2.2",
+    "webauthn>=2.2",
+    "pyotp>=2.9",
+    "cryptography>=43",
+    "httpx>=0.27",
+    "playwright>=1.49",
+    "pyyaml>=6.0.4",
+    "python-multipart>=0.0.34",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/app"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "ASYNC", "RUF"]
+ignore = [
+    "S101",   # asserts are the point of tests
+    "B008",   # FastAPI's Depends() in defaults is the framework's idiom
+    "RUF012", # SQLAlchemy __table_args__
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "S311", "S608", "E501", "RUF043"]
+"migrations/*" = ["S608"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+packages = ["app"]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["webauthn.*", "pyotp.*"]
+ignore_missing_imports = true
