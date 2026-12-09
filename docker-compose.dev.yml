@@ -24,7 +24,7 @@ services:
   # Dev mode keeps its keys in memory, so a restart forgets them: the app itself
   # stays on the local keyring unless KMS_PROVIDER=vault is set.
   vault:
-    image: hashicorp/vault:1.21
+    image: hashicorp/vault:2.2
     cap_add: [IPC_LOCK]
     environment:
       VAULT_DEV_ROOT_TOKEN_ID: prospectr-dev-root
