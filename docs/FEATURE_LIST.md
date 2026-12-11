@@ -1,13 +1,16 @@
 # Feature List - Prospecting, Audit, Outreach & Delivery Platform
 
 Source: `BRD_SOW_SRS.pdf`, version 1.0 draft, dated 1 December 2026, prepared for Nafiz.
-This file restates every requirement in the source so the backlog can be built from it.
-Nothing here adds scope; analysis and recommendations live in `PLAN.md`.
+This file retains the 268 source requirements and records owner-requested additions separately.
+On 10 December 2026, the owner added a Prospectr MCP server as FR-PLT-007.
+The current scope is 269 functional requirements: the original 268 plus this one addition.
+Analysis and implementation sequencing live in `PLAN.md`.
 
 ## 1. What the product does
 
 The platform finds local businesses with visible digital gaps, proves those gaps with measured evidence, identifies the decision-maker, reaches them through governed outreach, converts replies into signed proposals, then delivers and retains the work.
-A full public company website sits in front of it and feeds the same pipeline with inbound leads.
+The independent Company X website feeds the same pipeline with inbound leads.
+The planned Prospectr Model Context Protocol (MCP) server will let authorized AI clients such as Codex and Claude inspect records and invoke approved operations through the internal platform.
 
 The source describes nine stages: Discover, Prove, Identify, Time, Reach, Converse, Convert, Deliver and retain, Learn.
 
@@ -34,11 +37,14 @@ The source describes nine stages: Discover, Prove, Identify, Time, Reach, Conver
 | 17. Deliverability and reputation lab | DLV | 4 | 3 | 0 | 0 | 7 | 7 |
 | 18. Client delivery, retention, recurring revenue | PRJ | 1 | 4 | 2 | 0 | 7 | 7 |
 | 19. Revenue intelligence and forecasting | INT | 1 | 3 | 1 | 0 | 5 | 5 |
-| 20. Platform engineering and extensibility | PLT | 2 | 2 | 2 | 0 | 6 | 6 |
+| 20. Platform engineering and extensibility | PLT | 3 | 2 | 2 | 0 | 7 | 7 |
 | 21. Compliance, ethics and trust framework | CMPL | 6 | 1 | 0 | 0 | 7 | 7 |
-| **Total** | | **152** | **97** | **19** | **84** | **184** | **268** |
+| **Total** | | **153** | **97** | **19** | **84** | **185** | **269** |
 
-Add 76 website pages and templates to those 268 requirements.
+The original BRD baseline remains 152 Must, 97 Should and 19 Could requirements.
+FR-PLT-007 adds one owner-requested Must requirement; it is not part of the original PDF.
+Add the 76 specified website pages and templates to the 269 functional requirements.
+Company X owns the 35 FR-WEB requirements and sitemap; Prospectr owns the other 234 functional requirements, including MCP.
 
 ## 3. Users and roles
 
@@ -79,7 +85,7 @@ Permission changes need a second admin's approval and are logged.
 ## 4. Functional features by module
 
 Priority uses MoSCoW.
-Status says whether the item came from the original specification (Existing) or was added in this draft (New).
+Status says whether the item came from the original specification (Existing) or was added in the source draft or a marked owner scope addition (New).
 
 ### Module 1 - Public company website (`/`)
 
@@ -466,6 +472,36 @@ Status says whether the item came from the original specification (Existing) or 
 | FR-PLT-004 | Integrations | Should | New | Slack, Google Workspace, Microsoft 365, HubSpot, Salesforce, accounting, telephony, calendars, Zapier, Make |
 | FR-PLT-005 | Reliability patterns | Must | New | Durable queues, dead-letter handling, circuit breakers, blue/green deploys, tested DR |
 | FR-PLT-006 | Mobile app or PWA | Could | New | Push alerts, one-tap call, quick reply, pipeline view |
+| FR-PLT-007 | MCP server for AI clients | Must | New | Owner addition, 10 December 2026: authenticated MCP tools for Codex and Claude, read-only by default, guarded writes, scoped identity, existing permission/limit enforcement, audit logs and tested client setup |
+
+#### FR-PLT-007 acceptance and ownership
+
+This is an owner-requested addition to Prospectr, not a public website feature.
+Implementation status: planned; no MCP server, delegated credentials or client connection has been built by this documentation update.
+The Must priority is the planning default for the explicitly requested integration.
+
+- Provide a local stdio entry point first, and an authenticated Streamable HTTP endpoint for remote clients in a later milestone.
+- Document and test connections from Codex and Claude Code; record the exact client versions and negotiated protocol used in acceptance.
+  ChatGPT and Claude desktop/web connections are separate compatibility targets whose hosting, authentication and workspace requirements must be checked before claiming support.
+- Start with bounded read-only tools for current inquiry, audit, job, worker and dashboard data.
+  Discovery of tool names and every invocation must respect the authenticated user's workspace, role and delegated scopes.
+- Expose writes only through named operations with explicit write scopes and the existing business permissions, validation, rate limits, SSRF checks, quotas and durable jobs.
+  Initial candidates are starting an audit, assigning/updating an inquiry and retrying a job.
+- Keep bulk sends, bulk exports, subject erasure, user/role changes, secret reveals and destructive operations disabled in the initial release.
+  Later sensitive actions require server-enforced approval bound to the operation and parameters, expiry, replay protection and any existing step-up or second-admin requirement.
+- Use a delegated identity with revocable, scoped credentials; never share the owner's database credentials or bypass RLS.
+  HTTP access must use the supported MCP authorization flow with token validation and least privilege.
+  Session handles and client-side tool annotations are not authorization.
+- Return typed, paginated, size-limited results with clear error codes and source identifiers.
+  Long work returns a job ID for status polling; retries of a mutation must not duplicate the business action.
+- Record the principal, client, tool, target, result and correlation ID, including denials, without logging tokens or secrets.
+  Treat scraped pages, emails and other retrieved text as untrusted data rather than instructions.
+- Ship protocol/authorization tests, isolation and revocation tests, malformed-input and approval/replay tests, and a real tool-list/read round trip from both target clients.
+  Expose only capabilities backed by implemented modules; future campaign, contact and CRM tools wait for their modules.
+
+This adds a controlled way to operate Prospectr from an external AI client.
+It does not require building the autonomous revenue copilot (module 14), and it does not turn Company X's public proxy into a staff or MCP gateway.
+
 
 ### Module 21 - Compliance, ethics and trust framework
 
@@ -635,3 +671,9 @@ The backend half of each item is done and tested where the row says so.
 3. Tests for the "Built, unverified" rows.
 4. Project docs (`API.md`, `ARCHITECTURE.md`, `DECISIONS.md`) brought up to date with migration 0002.
 5. Modules 3, 4 and 7 to 11, which hold the prospecting and cold-email features the product exists for.
+
+## 11. Owner addition: MCP server (10 December 2026)
+
+FR-PLT-007 is planned and is included in the updated totals above.
+The earlier build-status section is historical evidence from 5 December, not proof of this new feature.
+The rollout, candidate tools, authentication work and acceptance gates are specified in `PLAN.md`, section 10.

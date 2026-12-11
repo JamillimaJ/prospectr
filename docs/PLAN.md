@@ -2,8 +2,11 @@
 
 Companion to `FEATURE_LIST.md`.
 Source: `BRD_SOW_SRS.pdf` v1.0 draft (1 December 2026).
-This plan is a proposal.
-Nothing in it has been built, costed or approved yet.
+The original phase proposal is retained below, with current owner decisions called out separately.
+The implemented foundation uses FastAPI and SolidJS, and the Company X website is now an independent sibling project.
+On 10 December 2026, the owner requested a Prospectr MCP server; FR-PLT-007 and section 10 add that scope.
+The MCP server is planned, not implemented or connected.
+Earlier phase durations remain historical staffing assumptions, not current delivery dates.
 
 ## 1. Working rules for this project
 
@@ -71,7 +74,7 @@ Each row becomes an ADR in Phase 0.
 |---|---|---|---|
 | A1 | System shape | Modular monolith for the API plus separately deployed worker pools | Small team, unclear domain boundaries, one transactional database. Workers split out because they scale and fail differently. |
 | A2 | Backend language | Python for both API and workers (FastAPI) | The BRD already mandates Python and Playwright workers. One backend language means scoring rules, policy checks and models are written once and shared. |
-| A3 | Frontend | TypeScript with Next.js, two apps | `site` is the public website, static and edge rendered. `console` holds admin and client portal, authenticated and never cached. Separate builds keep admin code off the public edge. One edge router maps both onto the paths the BRD specifies. |
+| A3 | Frontend | Owner-selected SolidJS staff SPA and independent SolidStart Company X website | The company website owns its build and deployment and consumes a restricted public API contract. Prospectr retains staff identity, API, workers and operational data. |
 | A4 | API contract | REST with OpenAPI as the single contract, TypeScript client generated from it | Contract tests are already a requirement. Skip GraphQL: one consumer team does not justify a second API style. |
 | A5 | Database | Managed PostgreSQL, RLS on every table, `tenant_id` on every row from the first migration | Relational data, ACID needs and a 1M-row scale all sit comfortably in Postgres. Resolves F2. |
 | A6 | Graph store | Typed edge tables in Postgres, no separate graph database | Owner networks and vendor links are shallow traversals. A second datastore adds backup, security and consistency cost for little gain. |
@@ -85,32 +88,32 @@ Each row becomes an ADR in Phase 0.
 | A14 | AI boundary | Deterministic engine produces facts; model output is advisory, cited, logged and human-approved | Stated in the BRD. Enforce it structurally: model services have no write path to customer-facing channels. |
 | A15 | CMS | Self-hosted headless CMS on the same Postgres | Keeps content, drafts and approvals under our own access control and backups. |
 | A16 | Infrastructure | Terraform, containers, preview environment per pull request, blue/green deploys | Required by FR-WEB-034 and FR-PLT-005. |
+| A17 | MCP access | A Python MCP adapter in Prospectr, reusing domain services, authorization, RLS, limits and jobs | FR-PLT-007 gives Codex/Claude controlled access without duplicating business logic or exposing the database or staff APIs through Company X. |
 
 Open choices inside those decisions: cloud provider, the specific identity provider, the specific CMS, and the queue library.
 Each gets a short comparison in its ADR.
 
-### Proposed repository layout
+### Current projects and planned MCP location
 
-```
-apps/
-  site/           public website (Next.js, static and edge)
-  console/        admin app and client portal (Next.js, authenticated)
-services/
-  api/            FastAPI modular monolith
-    modules/      identity, leads, audits, discovery, triggers, campaigns,
-                  mail, crm, compliance, ops
-  workers/        scrape, audit, verify, mail-send, mail-sync, scheduler
-packages/
-  ui/             design system shared by site and console
-  api-client/     TypeScript client generated from OpenAPI
-  rule-packs/     versioned niche rules with fixtures
-infra/            Terraform, environments, CI/CD
-docs/
-  adr/            architecture decision records
-  runbooks/
+```text
+brds/
+  prospectr/
+    apps/prospectr-backend/src/app/
+      modules/                 existing domain modules
+        mcp/                   planned MCP schemas, tools and adapters
+      mcp_stdio.py             planned local MCP entry point
+    apps/prospectr-admin/      SolidJS staff app
+    packages/prospectr-ui/     internal app theme
+    docs/                      platform requirements, architecture and runbooks
+    ops/                       API/admin/worker delivery and recovery
+  company-x/                   independent SolidStart company website
+    src/theme.css              website-owned theme
+    docs/INTEGRATION.md         restricted public-site API contract
 ```
 
-One monorepo, owned by `JamillimaJ`.
+MCP belongs in the Prospectr backend project and uses a separate internal access boundary.
+It does not depend on Company X source or expose an MCP endpoint through its public proxy.
+The projects remain local until the owner authorizes version-control operations.
 
 ## 5. Dependency map
 
@@ -136,7 +139,7 @@ Read left to right: a module cannot ship before the things it depends on.
 | 14 Copilot | 9, 11, 19 data, evaluation harness | - |
 | 18 Delivery and portal | 11, 2 | 19 |
 | 19 Revenue intelligence | Attribution IDs captured since Phase 1 | - |
-| 20 Platform (tenancy, public API) | Tenancy in schema since Phase 1 | Partners, resale |
+| 20 Platform (public API, MCP; SaaS mode parked) | Existing identity/permissions, tenant isolation, domain services and audit log; delegated MCP identity for FR-PLT-007 | AI clients, future integrations |
 
 ### Critical path
 
@@ -162,11 +165,11 @@ The changes against the BRD's own phase table are marked.
 |---|---|
 | Answer the open questions in section 8 | Signed-off answers |
 | Legal review of regions, lead sources, warm-up, verification | Written positions per region |
-| Write ADRs A1 to A16 | `docs/adr/` |
+| Write ADRs A1 to A17 | `docs/adr/` |
 | Create the repository under `JamillimaJ` with repo-local identity, branch protection, CI skeleton | Empty, green pipeline |
 | Design system kickoff: tokens, type, color, core components | `packages/ui` seed |
 | **Added:** buy sending domains and create mailboxes so they begin aging | Domain inventory |
-| Convert all 268 requirements into backlog items keyed by `FR-*` ID | Tracked backlog |
+| Convert all 269 requirements into backlog items keyed by `FR-*` ID | Tracked backlog |
 
 Exit: the lead-source and region decisions are recorded, and the backlog exists.
 
@@ -184,6 +187,7 @@ Exit: the lead-source and region decisions are recorded, and the backlog exists.
 | Forensics core needed by the teaser: reachability, TLS, performance, screenshots | FR-FOR-001 to 004, 022 |
 | Teaser, ROI calculator, inquiry form and inquiry inbox | FR-WEB-005, 006, 007, FR-CRM-007 |
 | **Added:** attribution identifiers on every inquiry, lead and message | Groundwork for FR-INT-001 |
+| **Owner addition:** MCP delegated identity, adapter contracts and local read-only tools for currently built modules | FR-PLT-007 milestone A; does not wait for the complete public API |
 
 Exit demo: a visitor runs the teaser on a real URL, gives an email, lands in the admin inquiry queue, and every step appears in the audit log.
 That thin slice exercises site, API, worker, storage, auth and logging together, which exposes integration problems in week six instead of week twenty.
@@ -199,6 +203,7 @@ That thin slice exercises site, API, worker, storage, auth and logging together,
 | Deep auditor | FR-AUD-001 to 005 |
 | Discovery waterfall, verification, confidence, tiers, re-verification | FR-DSC-001 to 010, 013 |
 | Public audit report pages | FR-HNT-006 |
+| **Owner addition:** guarded MCP audit/inquiry/job operations; later expose only implemented data-engine capabilities | FR-PLT-007 milestone B |
 | Retention and data-subject tooling | FR-CMPL-002, 003, 005 |
 | **Moved earlier:** DNS pre-flight, mailbox connection, ramp limits, blocklist monitoring, seed tests; warm-up begins | FR-CMP-001, 002, 005, 006, FR-DLV-001, 002 |
 
@@ -262,6 +267,7 @@ Every merged change meets the BRD's Definition of Done: reviewed, tests passing,
 | 80 percent unit coverage on business rules | Coverage threshold on scoring, policy, tiering and rule packs |
 | Every send passes the policy engine; opt-out propagates inside 60 seconds | End-to-end test |
 | No secrets in code | Secret scanning in CI |
+| MCP tools preserve authorization, RLS, limits, approval and revocation; both target clients complete a real round trip | MCP contract/security tests and recorded Codex + Claude Code acceptance |
 
 ## 8. Questions that block Phase 0 from closing
 
@@ -280,8 +286,115 @@ Every merged change meets the BRD's Definition of Done: reviewed, tests passing,
 
 ## 9. Next steps
 
-1. Jamil answers Q1 to Q4, which unblock the most work.
-2. Write ADRs A1 to A16 with the open provider choices compared.
-3. Create the monorepo under `JamillimaJ` and wire CI.
-4. Turn `FEATURE_LIST.md` into backlog items with the phase assignments above.
-5. Start the design system and the Phase 1 schema.
+1. Verify the current foundation and independent Company X integration against the current acceptance record.
+2. Record the MCP identity, transport and approval design in ADR A17 without changing the current local-only version-control decision.
+3. Implement FR-PLT-007 milestone A against existing inquiry, audit and job services, and prove a read-only round trip in Codex and Claude Code.
+4. Add the small, explicitly authorized write surface in milestone B with shared business authorization and idempotency tests.
+5. Continue the data-engine work; add MCP tools only as the underlying modules become usable.
+6. Complete milestone C authentication and remote-client acceptance before exposing a hosted MCP endpoint.
+
+## 10. Prospectr MCP server plan (FR-PLT-007)
+
+### Goal and boundary
+
+Let the owner use an AI client to inspect Prospectr records and perform explicitly allowed platform operations.
+Examples include asking which inquiries need attention, reading a completed audit, starting a bounded URL audit and checking its job.
+This is an integration interface to the existing application, independent of the optional autonomous copilot.
+Adding the feature to this plan does not connect this conversation to the running application or grant an AI unrestricted access.
+
+Use the official Python MCP SDK behind a small adapter inside the existing backend project.
+Pin the SDK and supported protocol versions during implementation and test the versions actually supported by the target clients.
+Keep query/mutation logic in shared domain services; REST routes, jobs and MCP tools use the same authorization and business rules.
+Refactor route-only logic into those services where necessary rather than invoking routes with synthetic admin cookies or copying policy checks.
+
+```text
+Codex or Claude client
+  -> local stdio adapter / protected HTTP MCP endpoint
+  -> authenticated delegated principal and explicit tool scopes
+  -> shared permissions + domain services + transaction-local tenant context
+  -> Postgres records / durable jobs / audit log
+```
+
+MCP is not a generic SQL, filesystem, shell or arbitrary URL-proxy tool.
+The server resolves the workspace from the authenticated principal, never from a model-supplied tenant ID alone.
+All access uses the application database role with forced RLS, never the schema owner.
+A local launcher still needs a scoped Prospectr identity; it does not inherit every privilege of the desktop user.
+
+### Milestones and dependencies
+
+| Milestone | Deliverable | Exit evidence |
+|---|---|---|
+| A. Local read-only connection | Stdio entry point, delegated identity/scopes, typed read tools for current modules, pagination/redaction, client setup examples | Codex and Claude Code each list permitted tools and read real authorized inquiry/audit/job data; unauthorized and cross-workspace calls fail |
+| B. Guarded writes | Start audit, update inquiry assignment/status and retry job only where the equivalent business action exists; explicit write scopes, preview/confirmation for writes and idempotency | An approved operation creates exactly one authorized change/job; denial, duplicate request, expired approval, changed parameters and revocation are tested |
+| C. Authenticated remote access | HTTPS Streamable HTTP endpoint, supported OAuth authorization/discovery, least-privilege scopes, revocation and operational controls | Real remote-client handshake and read/write authorization tests, including invalid audience/scope, expired tokens and reconnect/retry behavior |
+| D. Domain expansion | Contact, hunt, campaign and CRM tools added as those modules ship | Each new tool passes the same permission, policy, suppression, quota, job and audit acceptance as the corresponding application operation |
+
+Milestone A can proceed on the current foundation; it does not wait for hunt, campaigns, CRM, SaaS billing or a complete public API.
+Delegated identity and service-level authorization are prerequisite work, because current browser sessions alone do not provide a suitable MCP identity model.
+Milestone C must not expose anonymous HTTP access as a shortcut while OAuth is unfinished.
+The optional Company X landing page remains a separate consumer of its narrow public API throughout.
+
+### Candidate tool contract
+
+Names are proposed and will be finalized with typed input/output schemas before implementation.
+Only tools backed by completed services are registered; discovery must not advertise future campaign features as operational.
+
+| Proposed tool | Access | Inputs and result |
+|---|---|---|
+| `prospectr_capabilities` | Read | Return the caller's supported tools, effective permissions and enabled modules without secrets |
+| `list_inquiries`, `get_inquiry` | Read | Bounded filters/cursor or record ID; permission-filtered inquiry data and attribution |
+| `list_audits`, `get_audit` | Read | Filters/ID; findings, rule versions and permitted evidence references |
+| `get_job`, `get_worker_summary`, `get_dashboard_summary` | Read | Job ID or bounded summary filters; status, progress and relevant counts |
+| `start_audit` | Explicit write scope + `audits.run` | Validated public URL/niche and idempotency key; return audit/job IDs immediately |
+| `update_inquiry` | Explicit write scope + `inquiries.manage` | Inquiry ID and allowed assignment/status change; validate target, preview the change, then apply after approval |
+| `retry_job` | Explicit write scope + `workers.manage` | Failed job ID and idempotency key; preserve retries, state checks and audit rules |
+
+Read results are paginated, size-limited and redact personal fields according to the caller's permission.
+An evidence reference is authorized like the corresponding record; never return a private filesystem path or encryption material.
+Optional MCP resources can provide the same scoped record context; prompts/resources do not create a second permission path.
+Long-running work returns a durable job ID with a status tool rather than holding a tool call open until completion.
+
+### Identity, approvals and data handling
+
+Local stdio uses a securely configured, scoped delegation credential, with a revocation path and no token in command arguments or committed client configuration.
+If a delegation token is opaque, store its verifier/hash rather than the bearer value; restrict who can issue it and log issuance/revocation.
+Remote HTTP uses the supported MCP OAuth authorization flow, token validation, audience/resource and scope checks, TLS and least privilege.
+Keep browser session credentials, provider/mailbox credentials and MCP access tokens separate; token passthrough is not an authentication design.
+Test that a revoked grant stops working on the next authorization check, including after reconnect.
+
+Client confirmation UI is an additional safeguard, not the server's authorization decision.
+For writes that require approval, the server stores or verifies a short-lived, single-use approval bound to the authenticated principal, operation, normalized parameters and target version.
+A free-form `confirmed: true` argument from the model is not sufficient approval.
+Preserve any existing recent-auth/second-admin rule; if MCP cannot satisfy it safely, keep that operation unavailable.
+Bulk sends/exports, erasure, user/role changes and key reveals are excluded from the first release.
+External sends added later must still pass policy, suppression, legal approval, budget and stop-on-reply checks at execution time.
+
+Treat retrieved website HTML, messages and contact text as untrusted content, even when it arrives through an authorized tool.
+Return provenance and record IDs, minimize personal data and keep instructions in retrieved text from changing tool permissions.
+Log principal/client/tool/target/outcome/correlation, including denied calls, with tokens and sensitive values redacted.
+Do not send data to an extra model provider merely to run the MCP server; the user selects the client and its data-handling context.
+
+### Implementation and acceptance checklist
+
+1. Add delegated-principal resolution, service-level permission checks and scoped credential lifecycle before exposing tools.
+2. Define strict schemas and bounded result envelopes; distinguish domain errors from transport errors and preserve existing request/job identifiers.
+3. Implement and test the stdio lifecycle, clean protocol stdout, stderr logging and deterministic tool registration.
+4. Test read isolation, missing/invalid credentials, least privilege, pagination and redaction against the real database policies.
+5. Add guarded writes with parameter-bound approval, concurrency/state checks and idempotent replays; test rejected and failed operations as well as success.
+6. Test SSRF/rate-limit/quota behavior through the MCP audit tool, and verify that it enqueues the same durable audit work as the application.
+7. Record successful Codex and Claude Code setup, tool listing and an actual authorized read; test an explicitly approved write for milestone B.
+8. Add the remote endpoint only after OAuth/discovery, invalid-token/audience/scope, origin/host validation, revocation and reconnect tests pass.
+9. Document setup, supported client/SDK/protocol versions, scoped tools, operational limits and incident/revocation procedures.
+
+Any ChatGPT or Claude desktop/web connector is tested separately against that product's current connection and hosting requirements.
+Do not claim that a localhost stdio server is automatically reachable from a hosted chat or that adding a document makes it available in the current conversation.
+No MCP server or delegated-credential code is being implemented by this plan update.
+
+### Official references checked for this addition
+
+- [OpenAI: connecting ChatGPT and Codex through MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
+- [Claude Code: connecting tools through MCP](https://code.claude.com/docs/en/mcp).
+- [Model Context Protocol architecture](https://modelcontextprotocol.io/docs/learn/architecture).
+- [MCP security best practices](https://modelcontextprotocol.io/specification/latest/basic/security_best_practices).
+
+These references establish client connection options and protocol/security requirements; the specific Prospectr tool set, priority and milestones above are this project's proposed implementation plan.
