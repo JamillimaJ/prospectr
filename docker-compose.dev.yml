@@ -3,7 +3,7 @@ name: prospectr-dev
 
 services:
   postgres:
-    image: postgres:16
+    image: postgres:19
     environment:
       # The owner role runs migrations only. The API and workers log in as
       # prospectr_app, which the first migration creates without BYPASSRLS.
