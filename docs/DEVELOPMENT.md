@@ -11,9 +11,10 @@ This file covers the day after.
 | API | `make api` | `127.0.0.1:8010` | Reloads on change. Reference at `/api/docs`. |
 | Worker | `make worker` | none | Start more than one to run audits in parallel. |
 | Admin app | `make admin` | `http://localhost:5174` | Port is strict: passkeys are bound to this origin. |
-| Public site | `make site` | `http://localhost:5175` | Server-rendered. |
+| Company X website | `npm run dev` in its independent project | `http://localhost:5175` | Separate source and deployment. |
 
-Both front ends proxy `/api` to the API, so the browser only ever talks to its own origin.
+The staff app proxies `/api` to the API.
+Company X forwards only its allowlisted public API contract through its own server.
 
 ## Configuration
 
@@ -22,8 +23,9 @@ Copy it to `.env`; `make setup` does that for you.
 The one value you must supply is `DATA_ENCRYPTION_KEY`, from `make secret-key`.
 Losing that key makes stored TOTP secrets unreadable, so anyone using an authenticator app would have to enrol again.
 
-The front ends need no `.env` in development.
-`PROSPECTR_API` (admin) and `PROSPECTR_API_ORIGIN` (site) move the proxy target; `VITE_SITE_URL` sets the site's canonical origin.
+The admin app needs no `.env` in development; `PROSPECTR_API` changes its proxy target.
+Company X owns its own configuration and `.env.example`.
+See `WEBSITE_SEPARATION.md` for `SITE_ORIGIN`, the company name and public gateway settings.
 
 ## Database
 

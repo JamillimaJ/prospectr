@@ -1,5 +1,9 @@
 # Operations
 
+Current boundary, 10 December 2026: the public website has moved to the independent Company X project.
+See `WEBSITE_SEPARATION.md` for current build, public API gateway and deployment instructions.
+The site-related paths, combined release commands and test results below describe the historical pre-extraction setup.
+
 How Prospectr is built, scanned, signed, deployed, switched, rolled back, backed up and restored.
 It covers two requirements: FR-SEC-014 (supply chain) and FR-PLT-005 (blue/green deploys and tested disaster recovery).
 

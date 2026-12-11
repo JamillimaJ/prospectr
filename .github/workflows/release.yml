@@ -64,9 +64,6 @@ jobs:
           - name: admin
             context: apps/prospectr-admin
             build-contexts: ui=packages/prospectr-ui
-          - name: site
-            context: apps/prospectr-site
-            build-contexts: ui=packages/prospectr-ui
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,9 +105,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # Only the site compiles a setting in: its canonical public origin,
-          # from the repository variable SITE_URL.
-          build-args: ${{ matrix.name == 'site' && format('VITE_SITE_URL={0}', vars.SITE_URL || 'https://prospectr.example') || '' }}
           provenance: mode=max
           sbom: true
           cache-from: type=gha,scope=${{ matrix.name }}

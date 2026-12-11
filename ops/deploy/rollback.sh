@@ -25,7 +25,7 @@ log "live colour: $live, rolling back to: $target"
 
 # Normally a no-op: the containers are already up. If someone stopped them, this
 # starts them again from the images recorded for that colour.
-compose up -d --no-deps "api-$target" "site-$target" "admin-$target" >/dev/null 2>&1 \
+compose up -d --no-deps "api-$target" "admin-$target" >/dev/null 2>&1 \
   || die "could not start the $target containers, traffic is unchanged"
 wait_ready "$target" || die "$target is not ready, traffic is unchanged (live colour is still $live)"
 

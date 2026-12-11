@@ -8,8 +8,8 @@ This describes the system as built in Phase 1.
 ```
  browser                                   browser
     |                                         |
- admin app (Solid SPA, :5174)        public site (SolidStart SSR, :5175)
-    |  same-origin /api proxy                 |  same-origin /api proxy
+ admin app (Solid SPA, :5174)        Company X project (SSR, :5175)
+    |  same-origin /api proxy                 |  public API allowlist
     +--------------------+--------------------+
                          |
                  FastAPI API (:8010)
@@ -20,7 +20,10 @@ This describes the system as built in Phase 1.
                                           +--> var/evidence (screenshots)
 ```
 
-One API process serves both front ends.
+The staff app and Company X are separate projects and independent deployments.
+Company X consumes only the public API contract; it has no database access or staff credentials.
+One API process retains inquiry, consent, suppression and audit execution.
+`WEBSITE_SEPARATION.md` records the extraction and current deployment boundary.
 Workers are separate processes that share the database and nothing else.
 There is no cache, no broker and no second datastore: Postgres holds the data, the job queue, rate-limit counters and the audit log.
 
@@ -129,8 +132,10 @@ Before unlocking, a free check returns only the first two findings, while always
 
 ## Front ends
 
-Both apps import `packages/prospectr-ui/theme.css` for colour, type and radius tokens.
-Both reach the API through a same-origin `/api` proxy, so cookies are first-party and no cross-origin rules are needed in the browser.
+The staff app imports `packages/prospectr-ui/theme.css`.
+Company X owns a local copy of the original tokens at `src/theme.css`, so its build requires no Prospectr files.
+The staff app uses its same-origin `/api` proxy with staff cookies.
+Company X uses a separate same-origin public API route that strips credentials and streams only allowlisted requests.
 
 The admin app keeps one API client.
 It attaches the CSRF header, unwraps the response envelope, sends the person to sign-in when the session ends, and turns `STEP_UP_REQUIRED` into a confirmation prompt followed by one retry of the original request.

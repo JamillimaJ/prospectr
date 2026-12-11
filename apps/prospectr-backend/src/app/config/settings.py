@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     rp_name: str = "Prospectr"
     admin_origin: str = "http://localhost:5174"
     site_origin: str = "http://localhost:5175"
+    public_company_name: str = "Company X"
 
     default_tenant_slug: str = "prospectr"
     evidence_dir: Path = Path("var/evidence")

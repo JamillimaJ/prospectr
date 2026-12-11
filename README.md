@@ -1,10 +1,11 @@
 # Prospectr
 
 Prospectr finds small businesses with weak websites, audits them with fixed rules and stored evidence, and turns the result into sales conversations.
-This repository holds the whole product: the API and workers, the admin app the team works in, and the public website.
+This project holds the internal API, workers and staff app.
+The company website is now the independent Company X project at `../company-x`.
 
 Phase 1 is built.
-It covers the secure foundation, team and roles, the deterministic auditor, the worker queue, inbound inquiries, compliance records and the public site.
+It covers the secure foundation, team and roles, the deterministic auditor, the worker queue, inbound inquiries, compliance records and the public integration.
 `docs/PHASE_1_STATUS.md` lists exactly what works, what was deferred, and why.
 
 ## Layout
@@ -13,11 +14,14 @@ It covers the secure foundation, team and roles, the deterministic auditor, the 
 |---|---|
 | `apps/prospectr-backend` | FastAPI API and the background worker. Python 3.13, SQLAlchemy async, Postgres 16. |
 | `apps/prospectr-admin` | The admin app. SolidJS single-page app on `http://localhost:5174`. |
-| `apps/prospectr-site` | The public website. SolidStart with server rendering on `http://localhost:5175`. |
-| `packages/prospectr-ui` | Design tokens shared by both front ends. |
+| `../company-x` | Separate company website project; its own dependencies, theme, build and deployment. |
+| `packages/prospectr-ui` | Design tokens for the internal admin app; Company X owns its local theme. |
 | `docs/` | Requirements, plan, architecture, decisions, API reference, status. |
 | `ops/` | Operational scripts, as they appear. |
 | `secrets/` | Never committed. Local only. |
+
+Company X runs separately with `npm run dev` from its own directory, on `http://localhost:5175`.
+See `docs/WEBSITE_SEPARATION.md` for the public integration and deployment changes.
 
 ## First run
 
@@ -33,13 +37,12 @@ make bootstrap-admin EMAIL=you@yourcompany.com NAME="Your Name"
 The last command prints a one-time link.
 Keep it for a moment.
 
-Then start four processes, each in its own terminal:
+Then start three processes, each in its own terminal:
 
 ```sh
 make api       # http://127.0.0.1:8010  (reference at /api/docs)
 make worker    # runs audits
 make admin     # http://localhost:5174
-make site      # http://localhost:5175
 ```
 
 Open the link from `bootstrap-admin` in your browser.

@@ -20,5 +20,5 @@ services:
 
   caddy:
     ports: !override
-      - "127.0.0.1:${REHEARSAL_SITE_PORT:-18080}:8080"
+      - "127.0.0.1:${REHEARSAL_API_PORT:-18080}:8080"
       - "127.0.0.1:${REHEARSAL_ADMIN_PORT:-18081}:8081"

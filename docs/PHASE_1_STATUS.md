@@ -1,5 +1,9 @@
 # Phase 1 status
 
+Current boundary, 10 December 2026: the public website has moved to the independent Company X project.
+See `WEBSITE_SEPARATION.md` for current build, public API gateway and deployment instructions.
+The site-related paths, combined release commands and test results below describe the historical pre-extraction setup.
+
 Written 5 December 2026.
 The owner asked for modules 1, 2, 3, 4, 5, 6, 7, 9 and 10, with the admin role first.
 What exists so far is the foundation slice of that: modules 1, 2, 5 and 6 in part, plus pieces of 11, 12 and 21 that the foundation needed.

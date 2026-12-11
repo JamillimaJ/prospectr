@@ -35,26 +35,11 @@ updates:
       - dependency-name: solid-js
         update-types: ["version-update:semver-major"]
 
-  # ---- public site ----
-  - package-ecosystem: npm
-    directory: /apps/prospectr-site
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
-    groups:
-      site-minor-and-patch:
-        update-types: [minor, patch]
-    ignore:
-      - dependency-name: solid-js
-        update-types: ["version-update:semver-major"]
-
-  # ---- base images in the three Dockerfiles ----
+  # ---- base images in the two Dockerfiles ----
   - package-ecosystem: docker
     directories:
       - /apps/prospectr-backend
       - /apps/prospectr-admin
-      - /apps/prospectr-site
     schedule:
       interval: weekly
       day: tuesday

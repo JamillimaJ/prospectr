@@ -112,6 +112,7 @@ async def test_invite_email_goes_to_brevo_and_the_webhook_suppresses_a_bounce(
     settings = get_settings()
     monkeypatch.setattr(settings, "brevo_api_key", "test-key")
     monkeypatch.setattr(settings, "email_from_address", "hello@example.com")
+    monkeypatch.setattr(settings, "public_company_name", "Company X")
     monkeypatch.setattr(settings, "brevo_webhook_secret", "hook-secret")
     sent: list[dict[str, object]] = []
 
@@ -128,7 +129,7 @@ async def test_invite_email_goes_to_brevo_and_the_webhook_suppresses_a_bounce(
 
     ours = [m for m in sent if m["to"] == [{"email": address}]]
     assert len(ours) == 1 and "accept-invite?token=" in str(ours[0]["htmlContent"])
-    assert ours[0]["sender"] == {"email": "hello@example.com", "name": "Prospectr"}
+    assert ours[0]["sender"] == {"email": "hello@example.com", "name": "Company X"}
 
     async with transaction(context="system") as db:
         row = (

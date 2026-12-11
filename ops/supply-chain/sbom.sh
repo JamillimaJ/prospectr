@@ -22,7 +22,7 @@ echo "==> backend (uv.lock, runtime dependencies)"
     --output-file "$OUT/prospectr-backend.cdx.json"
 )
 
-for app in admin site; do
+for app in admin; do
   echo "==> $app (package-lock.json, runtime dependencies)"
   (
     cd "$ROOT/apps/prospectr-$app"

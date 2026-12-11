@@ -28,7 +28,7 @@ CATEGORIES = {
 def _layout(
     brand: dict[str, Any], heading: str, paragraphs: list[str], button: tuple[str, str] | None, footer: str
 ) -> tuple[str, str]:
-    name = escape(brand.get("name") or "Prospectr")
+    name = escape(brand.get("name") or "Company X")
     colour = brand.get("primary_color") or "#0f766e"
     body = "".join(f'<p style="margin:0 0 16px;line-height:1.6">{p}</p>' for p in paragraphs)
     action = ""
@@ -102,7 +102,7 @@ def _unsubscribe(c: dict[str, Any]) -> tuple[str, str]:
 
 
 def invite(b: dict[str, Any], c: dict[str, Any]) -> Rendered:
-    name = b.get("name") or "Prospectr"
+    name = b.get("name") or "Company X"
     return _both(
         b,
         f"You have been invited to {name}",

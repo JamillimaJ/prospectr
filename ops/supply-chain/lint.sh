@@ -45,16 +45,16 @@ pins() {
 compose_config() {
   # Placeholder values only: this checks that the files parse and interpolate.
   DATABASE_URL=x DATA_ENCRYPTION_KEY=x RP_ID=x ADMIN_ORIGIN=x SITE_ORIGIN=x \
-  SITE_ADDRESS=x ADMIN_ADDRESS=x REHEARSAL_OWNER_PASSWORD=x COMPOSE_PROFILES=blue,green,tools \
+  PUBLIC_API_ADDRESS=x ADMIN_ADDRESS=x REHEARSAL_OWNER_PASSWORD=x COMPOSE_PROFILES=blue,green,tools \
     docker compose -f docker-compose.prod.yml "$@" config --quiet
 }
 
 caddy_validate() {
   local dir status=0
   dir="$(mktemp -d)"; chmod 755 "$dir"
-  printf '(api_upstream) {\n\tto api-blue:8000\n}\n(site_upstream) {\n\tto site-blue:3000\n}\n(admin_upstream) {\n\tto admin-blue:8080\n}\n(colour_header) {\n\theader X-Prospectr-Colour blue\n}\n' >"$dir/active.caddy"
+  printf '(api_upstream) {\n\tto api-blue:8000\n}\n(admin_upstream) {\n\tto admin-blue:8080\n}\n(colour_header) {\n\theader X-Prospectr-Colour blue\n}\n' >"$dir/active.caddy"
   chmod 644 "$dir/active.caddy"
-  docker run --rm -e SITE_ADDRESS=:8080 -e ADMIN_ADDRESS=:8081 \
+  docker run --rm -e PUBLIC_API_ADDRESS=:8080 -e ADMIN_ADDRESS=:8081 \
     -v "$ROOT/ops/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir:/etc/caddy/state:ro" \
     "$CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -1 || status=1
   docker run --rm -v "$ROOT/ops/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir:/etc/caddy/state:ro" \

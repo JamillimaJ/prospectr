@@ -1,12 +1,12 @@
 # Prospectr front door.
 #
-# Two addresses, one per front end, both sending /api to the API of the live colour.
-# SITE_ADDRESS and ADMIN_ADDRESS come from the environment:
-#   production   prospectr.example / admin.prospectr.example   (Caddy obtains certificates)
+# Separate public API and staff addresses. Company X deploys its own website.
+# PUBLIC_API_ADDRESS and ADMIN_ADDRESS come from the environment:
+#   production   api.prospectr.example / admin.prospectr.example
 #   rehearsal    :8080 / :8081                                 (plain HTTP on loopback)
 #
 # Which colour is live is decided by state/active.caddy, written by ops/deploy/switch.sh.
-# It defines four snippets: api_upstream, site_upstream, admin_upstream, colour_header.
+# It defines api_upstream, admin_upstream and colour_header.
 # A switch rewrites that one file and runs `caddy reload`: Caddy swaps the whole
 # configuration in one step, and requests already in flight finish on the old one.
 
@@ -30,22 +30,21 @@ import state/active.caddy
 	lb_try_interval 100ms
 }
 
-{$SITE_ADDRESS} {
+{$PUBLIC_API_ADDRESS} {
 	import front_door
 	header ?X-Frame-Options DENY
 
-	@api path /api /api/*
-	handle @api {
+	@public_api path /api/v1/public/*
+	handle @public_api {
 		reverse_proxy {
 			import api_upstream
 			import proxy_defaults
+			# Preserve visitor IPs only from configured Company X proxy addresses.
+			trusted_proxies static {$COMPANY_PROXY_CIDRS:127.0.0.1/32}
 		}
 	}
 	handle {
-		reverse_proxy {
-			import site_upstream
-			import proxy_defaults
-		}
+		respond 404
 	}
 }
 

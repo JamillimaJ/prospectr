@@ -47,7 +47,7 @@ def configured() -> bool:
 
 async def brand(db: AsyncSession, tenant_id: UUID) -> dict[str, Any]:
     tenant = (await db.execute(select(Tenant).where(Tenant.id == tenant_id))).scalar_one()
-    return {"name": tenant.name, **tenant.branding}
+    return {"name": get_settings().public_company_name, **tenant.branding}
 
 
 async def queue(

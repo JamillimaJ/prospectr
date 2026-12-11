@@ -52,7 +52,7 @@ other_colour() {
 }
 
 # Record which images a colour runs, so compose can recreate it identically later.
-set_colour_images() { # colour backend admin site
+set_colour_images() { # colour backend admin
   local upper tmp
   upper="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
   tmp="$(mktemp "$STATE_DIR/colours.env.XXXXXX")"
@@ -60,7 +60,6 @@ set_colour_images() { # colour backend admin site
   {
     echo "${upper}_BACKEND_IMAGE=$2"
     echo "${upper}_ADMIN_IMAGE=$3"
-    echo "${upper}_SITE_IMAGE=$4"
   } >>"$tmp"
   chmod 644 "$tmp"
   mv "$tmp" "$STATE_DIR/colours.env"
@@ -74,9 +73,6 @@ write_upstreams() { # colour
 # Written by ops/deploy. Do not edit: run switch.sh or rollback.sh.
 (api_upstream) {
 	to api-$1:8000
-}
-(site_upstream) {
-	to site-$1:3000
 }
 (admin_upstream) {
 	to admin-$1:8080
@@ -113,26 +109,20 @@ sys.exit(1)
 ' 2>/dev/null
 }
 
-probe_site() { # colour
-  compose exec -T "site-$1" node -e \
-    'fetch("http://127.0.0.1:3000/").then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))' \
-    >/dev/null 2>&1
-}
-
 probe_admin() { # colour
   compose exec -T "admin-$1" wget -q -O /dev/null http://127.0.0.1:8080/healthz >/dev/null 2>&1
 }
 
-# Wait until all three answer, three times in a row, so a process that is still
+# Wait until both answer, three times in a row, so a process that is still
 # flapping through its start-up does not pass on one lucky probe.
 wait_ready() { # colour
   local colour="$1" deadline streak=0 api_via=""
   deadline=$(( $(date +%s) + DEPLOY_TIMEOUT ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
-    if api_via="$(probe_api "$colour")" && probe_site "$colour" && probe_admin "$colour"; then
+    if api_via="$(probe_api "$colour")" && probe_admin "$colour"; then
       streak=$((streak + 1))
       if [ "$streak" -ge 3 ]; then
-        log "$colour is ready: api via /api/$api_via, site /, admin /healthz (3 consecutive passes)"
+        log "$colour is ready: api via /api/$api_via, admin /healthz (3 consecutive passes)"
         return 0
       fi
     else
@@ -171,7 +161,7 @@ point_traffic_at() { # colour
   local live
   live="$(compose exec -T caddy wget -q -O - http://127.0.0.1:2019/config/ 2>/dev/null || true)"
   case "$live" in
-    *"api-$colour:8000"*"site-$colour:3000"* | *"site-$colour:3000"*"api-$colour:8000"*) ;;
+    *"api-$colour:8000"*"admin-$colour:8080"* | *"admin-$colour:8080"*"api-$colour:8000"*) ;;
     *)
       log "ERROR: the front door does not report $colour as its upstream after the reload"
       return 1

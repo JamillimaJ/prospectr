@@ -6,7 +6,7 @@
 # Gate (exit 1):
 #   - any known vulnerability in the backend's locked runtime dependencies
 #     (the PyPI advisory data carries no severity, so every finding counts);
-#   - a high or critical advisory in the runtime dependencies of either npm app.
+#   - a high or critical advisory in the runtime dependencies of the admin app.
 # Reported, not gating, unless DEPS_SCAN_STRICT=1:
 #   - the backend's development group;
 #   - the full npm trees including devDependencies.
@@ -77,7 +77,7 @@ npm_audit() { # app, label, gating(1|0), extra npm audit flags...
   fi
 }
 
-for app in admin site; do
+for app in admin; do
   npm_audit "$app" "runtime" 1 --omit=dev
   npm_audit "$app" "full" 0
 done
